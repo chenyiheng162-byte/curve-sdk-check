@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { after, test } from 'node:test';
 import { listImports, scanPackage } from '../src/scan.js';
+import { compare } from '../reads/compare.js';
+import { repairPackage } from '../src/repair.js';
 import { parseSpec, summariseError, tryImport } from '../src/run.js';
 
 const made = [];
@@ -113,4 +115,36 @@ test('exit codes: 0 clean, 1 broken, 2 the check itself failed', () => {
   assert.equal(cli('--dir', broken).status, 1);
   assert.equal(cli('--dir', join(clean, 'nope')).status, 2);
   assert.equal(cli('--bogus').status, 2);
+});
+
+test('repair corrects every path the scan reports, and Node then accepts the package', async () => {
+  const host = fixture({
+    'node_modules/x/package.json': '{"name":"x","version":"1.0.0","type":"module","main":"lib/index.js"}',
+    'node_modules/x/lib/index.js': 'export { M } from "./v1"; export { N } from \'./v1\';\nexport * from "./a";',
+    'node_modules/x/lib/a.js': 'export const A = "./v1";',
+    'node_modules/x/lib/v1/index.js': 'export const M = 1, N = 2;',
+  });
+  assert.equal((await tryImport(host, 'x')).ok, false);
+  repairPackage(join(host, 'node_modules/x'));
+  assert.deepEqual(scanPackage(join(host, 'node_modules/x')).problems, []);
+  assert.deepEqual((await tryImport(host, 'x')).exports, ['A', 'M', 'N']);
+});
+
+test('compare reports same, different and error, and retries a mismatch', async () => {
+  let n = 0;
+  const r = await compare(
+    [
+      { name: 'equal', library: async () => '1.50', contract: async () => '1.5' },
+      { name: 'new block', library: async () => (n++ ? 2 : 1), contract: async () => 2 },
+      { name: 'wrong', library: async () => 1, contract: async () => 2 },
+      { name: 'throws', library: async () => { throw new Error('boom'); }, contract: async () => 2 },
+    ],
+    { wait: 0 },
+  );
+  assert.deepEqual(r.map((x) => x.status), ['same', 'same', 'different', 'error']);
+  assert.equal(r[3].actual, 'boom');
+});
+
+test('compare stops when the contract read itself fails', async () => {
+  await assert.rejects(compare([{ name: 'x', library: async () => 1, contract: async () => { throw new Error('rpc'); } }]));
 });

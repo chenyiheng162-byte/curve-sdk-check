@@ -32,3 +32,16 @@ jobs:
         with:
           node-version: 26
       - run: node bin/cli.js --all
+  documented-reads:
+    # Red here means a documented call failed or disagrees with the contract, or the public RPC was unreachable (exit code 2).
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - run: node bin/reads.js
+        env:
+          ETH_RPC_URL: ${{ secrets.ETH_RPC_URL }}

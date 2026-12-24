@@ -1,7 +1,7 @@
 // Install one published version into a temporary folder (no install scripts)
 // and import it in a separate Node process.
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -36,21 +36,30 @@ export async function tryImport(cwd, name) {
   }
 }
 
-export async function checkPublished(spec) {
-  const { name, range } = parseSpec(spec);
+// Install a published version, hand its folder to `use`, then delete it.
+export async function withInstalled(name, range, use) {
   const dir = await mkdtemp(join(tmpdir(), 'curve-sdk-check-'));
   try {
-    await writeFile(join(dir, 'package.json'), '{"private":true}');
+    await writeFile(join(dir, 'package.json'), '{"private":true,"type":"module"}');
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
     await run(npm, ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', `${name}@${range}`], {
       cwd: dir,
       timeout: 180_000,
       maxBuffer: 16 * 1024 * 1024,
     });
-    const scan = scanPackage(join(dir, 'node_modules', name));
-    const result = await tryImport(dir, name);
-    return { name, version: scan.version, node: process.version, import: result, files: scan.files, problems: scan.problems };
+    const packageDir = join(dir, 'node_modules', name);
+    const { version } = JSON.parse(await readFile(join(packageDir, 'package.json'), 'utf8'));
+    return await use(dir, packageDir, version);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+export async function checkPublished(spec) {
+  const { name, range } = parseSpec(spec);
+  return withInstalled(name, range, async (dir, packageDir, version) => {
+    const scan = scanPackage(packageDir);
+    const result = await tryImport(dir, name);
+    return { name, version, node: process.version, import: result, files: scan.files, problems: scan.problems };
+  });
 }

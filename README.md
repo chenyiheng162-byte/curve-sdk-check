@@ -1,8 +1,11 @@
 # curve-sdk-check
 
-Checks whether the published `@curvefi/*` npm packages can be imported in plain Node.js. When one cannot, it prints each import that Node refuses, with the file, line and corrected path.
+Two checks for the published `@curvefi/*` npm packages in plain Node.js:
 
-It needs Node 20 or later and npm. It has no dependencies.
+1. **Does it load?** `bin/cli.js` imports each package. When one fails, it prints every import that Node refuses, with the file, line and corrected path.
+2. **Do documented calls work?** `bin/reads.js` runs a few read-only calls from the package READMEs against Ethereum mainnet and compares each result with the same value read from the contract.
+
+It needs Node 20 or later and npm, and has no dependencies of its own.
 
 ## Why
 
@@ -21,11 +24,12 @@ Bundlers such as Vite resolve these paths themselves, so a web app built on the 
 node bin/cli.js                                  # latest api, llamalend-api and stablecoin-api
 node bin/cli.js @curvefi/llamalend-api@2.7.1     # one version
 node bin/cli.js --dir ../curve-llamalend.js      # a package you have just built; static scan only
+node bin/reads.js                                # documented calls against mainnet; ETH_RPC_URL is optional
 ```
 
-Add `--all` for the full list of imports or `--json` for machine-readable output.
+For `bin/cli.js`, add `--all` for the full list of imports or `--json` for machine-readable output.
 
-Exit codes: `0` everything imports, `1` at least one package does not, `2` the check itself failed (for example, npm was unreachable).
+Exit codes for both: `0` everything passed, `1` a package or call failed, `2` the check itself failed (for example, npm or the RPC endpoint was unreachable).
 
 ## Results on 24 December 2026 (UTC), Node 26.15.1
 
@@ -38,6 +42,22 @@ Exit codes: `0` everything imports, `1` at least one package does not, `2` the c
 
 The static scan also found at least one import that Node refuses in each of the 98 `llamalend-api` releases from 1.0.31 (16 September 2025) to 2.7.9. I ran the import itself for three of them: 1.1.13, 2.0.0 and 2.7.9. All three failed.
 
+### Documented calls
+
+| Package | Call | Result |
+|---|---|---|
+| `@curvefi/api@2.72.18` | `getPool('3pool').swapExpected('DAI', 'USDC', 1000)` | same as `get_dy` |
+| | `getPool('3pool').stats.underlyingBalances()` | same as `balances(0)` for the first coin |
+| `@curvefi/llamalend-api@2.7.9` | `stats.rates()` | **throws** `invalid BigNumberish value` |
+| | `stats.rates(false)` | same as the AMM's `rate()` |
+| | `stats.totalDebt(false, false)` | same as `total_debt()` |
+| | `userPosition.userState(borrower)` | debt same as `debt(borrower)` |
+| | `userPosition.userHealth(true, borrower)` | same as `health(borrower, true)` |
+
+`llamalend-api` cannot be imported as published, so `bin/reads.js` first corrects its import paths in a temporary copy. The lending calls use `one-way-market-0`, the market in the README.
+
+`stats.rates()` is written exactly that way in the README. Its first argument defaults to `true`, which reads only from an in-memory cache, and nothing fills that cache in a new process. `stats.rates(false)` reads the contract and works.
+
 ## How it works
 
 1. It installs the package into a temporary folder with `--ignore-scripts`.
@@ -46,8 +66,9 @@ The static scan also found at least one import that Node refuses in each of the 
 
 ## Limits
 
-- It checks that a package loads. It does not call an RPC endpoint or test any Curve calculation.
-- The scan finds imports with a pattern, not a full JavaScript parser, and does not follow imports into dependencies. The real import in step 3 decides the result.
+- `bin/reads.js` covers seven calls on one pool and one lending market. It never sends a transaction.
+- It reads the latest block. If a new block lands between the two reads the values can differ, so a mismatch is retried twice before it is reported.
+- The scan finds imports with a pattern, not a full JavaScript parser, and does not follow imports into dependencies. For published packages, the real import in step 3 decides the result.
 - It does not check TypeScript declaration files.
 
 This is an independent project, not an official Curve tool. It was written with an AI coding assistant (Claude). MIT licence.
