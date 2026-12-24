@@ -1,0 +1,14 @@
+{
+  "name": "curve-sdk-check",
+  "version": "0.1.0",
+  "description": "Checks that the published @curvefi npm packages can be imported in plain Node.js, and lists the exact import that breaks when they cannot.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "bin": { "curve-sdk-check": "bin/cli.js" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "node bin/cli.js"
+  }
+}
