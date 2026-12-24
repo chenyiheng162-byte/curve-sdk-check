@@ -21,9 +21,35 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+  upstream-fix:
+    # Builds curve-llamalend.js with patches/llamalend-node-imports.patch and imports the result in Node.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          git init -q upstream
+          git -C upstream fetch -q --depth 1 https://github.com/curvefi/curve-llamalend.js 7a7d2656410d480364b72a796a1722aacc85d137
+          git -C upstream checkout -q --detach FETCH_HEAD
+      - name: Without the patch, the build must fail to import
+        working-directory: upstream
+        run: |
+          npm ci
+          npm run build
+          if node --input-type=module -e "await import('./lib/index.js')"; then echo "it imports, so the patch is not needed"; exit 1; fi
+      - name: With the patch
+        working-directory: upstream
+        run: |
+          git apply ../patches/llamalend-node-imports.patch
+          npm run build
+          npm run lint
+          node --input-type=module -e "await import('./lib/index.js')"
   published-packages:
     # Red here means a published Curve package does not import, not that this tool is broken.
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -34,7 +60,7 @@ jobs:
       - run: node bin/cli.js --all
   documented-reads:
     # Red here means a documented call failed or disagrees with the contract, or the public RPC was unreachable (exit code 2).
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

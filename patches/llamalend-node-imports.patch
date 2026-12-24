@@ -1,0 +1,665 @@
+From f932dd2c0d9dcf82c7ebb32b168c0281f45d6083 Mon Sep 17 00:00:00 2001
+From: chenyiheng162-byte
+ <310524974+chenyiheng162-byte@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 18:50:10 -0800
+Subject: [PATCH] fix: make the build importable in Node
+
+Relative imports without a file extension, or that point at a directory,
+are emitted unchanged by tsc and rejected by Node's ESM resolver. Write
+them as ./file.js and ./dir/index.js, and import the build in CI.
+
+Fixes #154
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .github/workflows/lint.yml                         |  2 ++
+ src/lendMarkets/LendMarketTemplate.ts              | 12 ++++++------
+ src/lendMarkets/interfaces/common/amm.ts           |  2 +-
+ .../interfaces/common/collateralRewards.ts         |  2 +-
+ src/lendMarkets/interfaces/common/index.ts         | 12 ++++++------
+ src/lendMarkets/interfaces/common/userPosition.ts  |  2 +-
+ src/lendMarkets/interfaces/common/vault.ts         |  2 +-
+ src/lendMarkets/interfaces/v1/index.ts             |  8 ++++----
+ src/lendMarkets/interfaces/v1/leverageV1.ts        |  2 +-
+ src/lendMarkets/interfaces/v1/loanV1.ts            |  2 +-
+ src/lendMarkets/interfaces/v1/statsV1.ts           |  2 +-
+ src/lendMarkets/interfaces/v2/index.ts             |  6 +++---
+ src/lendMarkets/interfaces/v2/leverageV2.ts        |  2 +-
+ src/lendMarkets/interfaces/v2/loanV2.ts            |  2 +-
+ src/lendMarkets/interfaces/v2/statsV2.ts           |  2 +-
+ src/lendMarkets/modules/common/amm.ts              | 10 +++++-----
+ .../modules/common/collateralRewards.ts            | 10 +++++-----
+ src/lendMarkets/modules/common/gaugeStatus.ts      |  4 ++--
+ .../modules/common/leverageZapV1Base.ts            | 10 +++++-----
+ .../modules/common/leverageZapV2Base.ts            |  8 ++++----
+ src/lendMarkets/modules/common/loanBase.ts         | 10 +++++-----
+ src/lendMarkets/modules/common/prices.ts           |  8 ++++----
+ src/lendMarkets/modules/common/statsBase.ts        | 14 +++++++-------
+ src/lendMarkets/modules/common/userPosition.ts     | 12 ++++++------
+ src/lendMarkets/modules/common/vault.ts            | 14 +++++++-------
+ src/lendMarkets/modules/common/wallet.ts           |  8 ++++----
+ src/lendMarkets/modules/v1/leverageV1LegacyZap.ts  |  4 ++--
+ .../modules/v1/leverageV1TransientZap.ts           |  4 ++--
+ src/lendMarkets/modules/v1/loanV1.ts               |  6 +++---
+ src/lendMarkets/modules/v2/index.ts                |  8 ++++----
+ src/lendMarkets/modules/v2/leverageV2ZapV2.ts      |  4 ++--
+ src/lendMarkets/modules/v2/loanV2.ts               |  6 +++---
+ src/lendMarkets/modules/v2/statsV2.ts              |  4 ++--
+ src/lendMarkets/utils.ts                           |  4 ++--
+ src/llamalend.ts                                   |  4 ++--
+ 35 files changed, 107 insertions(+), 105 deletions(-)
+
+diff --git a/.github/workflows/lint.yml b/.github/workflows/lint.yml
+index e9b44b4..a57e412 100644
+--- a/.github/workflows/lint.yml
++++ b/.github/workflows/lint.yml
+@@ -13,3 +13,5 @@ jobs:
+       - run: npm ci
+       - run: npm run build
+       - run: npm run lint
++      - name: Check that the build imports in Node
++        run: node --input-type=module -e "await import('./lib/index.js')"
+diff --git a/src/lendMarkets/LendMarketTemplate.ts b/src/lendMarkets/LendMarketTemplate.ts
+index 36baef9..9b59171 100644
+--- a/src/lendMarkets/LendMarketTemplate.ts
++++ b/src/lendMarkets/LendMarketTemplate.ts
+@@ -1,22 +1,22 @@
+ import type { Llamalend } from "../llamalend.js";
+ import {IDict, IQuoteOdos, IOneWayMarket} from "../interfaces.js";
+ import {ILeverageZapV2} from "./interfaces/leverageZapV2.js";
+-import {IUserPosition, IWallet, IPrices, IAmm, IVault, ICollateralRewards} from "./interfaces/common";
+-import {IStatsV1, ILoanV1, ILeverageV1} from "./interfaces/v1";
+-import {IStatsV2, ILoanV2, ILeverageV2} from "./interfaces/v2";
++import {IUserPosition, IWallet, IPrices, IAmm, IVault, ICollateralRewards} from "./interfaces/common/index.js";
++import {IStatsV1, ILoanV1, ILeverageV1} from "./interfaces/v1/index.js";
++import {IStatsV2, ILoanV2, ILeverageV2} from "./interfaces/v2/index.js";
+ import {
+     LeverageV1ZapV1Module,
+     LeverageV1LegacyZapModule,
+     LeverageV1TransientZapModule,
+     StatsV1Module,
+     LoanV1Module,
+-} from "./modules/v1";
++} from "./modules/v1/index.js";
+ import {
+     LeverageV2ZapV1Module,
+     LeverageV2ZapV2Module,
+     StatsV2Module,
+     LoanV2Module,
+-} from "./modules/v2";
++} from "./modules/v2/index.js";
+ import {
+     UserPositionModule,
+     WalletModule,
+@@ -24,7 +24,7 @@ import {
+     AmmModule,
+     VaultModule,
+     CollateralRewardsModule,
+-} from "./modules/common";
++} from "./modules/common/index.js";
+ 
+ type LoanForVersion<V extends 'v1' | 'v2'> = V extends 'v1' ? ILoanV1 : ILoanV2;
+ type StatsForVersion<V extends 'v1' | 'v2'> = V extends 'v1' ? IStatsV1 : IStatsV2;
+diff --git a/src/lendMarkets/interfaces/common/amm.ts b/src/lendMarkets/interfaces/common/amm.ts
+index 3a46582..c7b1e98 100644
+--- a/src/lendMarkets/interfaces/common/amm.ts
++++ b/src/lendMarkets/interfaces/common/amm.ts
+@@ -1,4 +1,4 @@
+-import {TAmount} from "../../../interfaces";
++import {TAmount} from "../../../interfaces.js";
+ 
+ export interface IAmm {
+     maxSwappable: (i: number, j: number) => Promise<string>;
+diff --git a/src/lendMarkets/interfaces/common/collateralRewards.ts b/src/lendMarkets/interfaces/common/collateralRewards.ts
+index 73b1842..e772510 100644
+--- a/src/lendMarkets/interfaces/common/collateralRewards.ts
++++ b/src/lendMarkets/interfaces/common/collateralRewards.ts
+@@ -1,4 +1,4 @@
+-import { TGas } from "../../../interfaces";
++import { TGas } from "../../../interfaces.js";
+ 
+ export interface ICollateralRewards {
+     callbackAddress: () => Promise<string>,
+diff --git a/src/lendMarkets/interfaces/common/index.ts b/src/lendMarkets/interfaces/common/index.ts
+index 0c1117f..d444f73 100644
+--- a/src/lendMarkets/interfaces/common/index.ts
++++ b/src/lendMarkets/interfaces/common/index.ts
+@@ -1,6 +1,6 @@
+-export * from './userPosition';
+-export * from './wallet';
+-export * from './amm';
+-export * from './prices'
+-export * from './vault';
+-export * from './collateralRewards';
+\ No newline at end of file
++export * from './userPosition.js';
++export * from './wallet.js';
++export * from './amm.js';
++export * from './prices.js'
++export * from './vault.js';
++export * from './collateralRewards.js';
+\ No newline at end of file
+diff --git a/src/lendMarkets/interfaces/common/userPosition.ts b/src/lendMarkets/interfaces/common/userPosition.ts
+index 86fb6ba..a1405e2 100644
+--- a/src/lendMarkets/interfaces/common/userPosition.ts
++++ b/src/lendMarkets/interfaces/common/userPosition.ts
+@@ -1,4 +1,4 @@
+-import {IDict} from "../../../interfaces";
++import {IDict} from "../../../interfaces.js";
+ 
+ export interface IUserPosition {
+     userLoanExists: (address?: string) => Promise<boolean>,
+diff --git a/src/lendMarkets/interfaces/common/vault.ts b/src/lendMarkets/interfaces/common/vault.ts
+index fd12ee6..c80263d 100644
+--- a/src/lendMarkets/interfaces/common/vault.ts
++++ b/src/lendMarkets/interfaces/common/vault.ts
+@@ -1,4 +1,4 @@
+-import {IReward, TAmount, TGas} from "../../../interfaces";
++import {IReward, TAmount, TGas} from "../../../interfaces.js";
+ 
+ export interface IVault {
+     maxDeposit: (address?: string) => Promise<string>,
+diff --git a/src/lendMarkets/interfaces/v1/index.ts b/src/lendMarkets/interfaces/v1/index.ts
+index 39eb610..c9d86bc 100644
+--- a/src/lendMarkets/interfaces/v1/index.ts
++++ b/src/lendMarkets/interfaces/v1/index.ts
+@@ -1,4 +1,4 @@
+-export * from './statsV1';
+-export * from '../common/vault';
+-export * from './loanV1';
+-export * from './leverageV1';
++export * from './statsV1.js';
++export * from '../common/vault.js';
++export * from './loanV1.js';
++export * from './leverageV1.js';
+diff --git a/src/lendMarkets/interfaces/v1/leverageV1.ts b/src/lendMarkets/interfaces/v1/leverageV1.ts
+index a47175a..b76559d 100644
+--- a/src/lendMarkets/interfaces/v1/leverageV1.ts
++++ b/src/lendMarkets/interfaces/v1/leverageV1.ts
+@@ -1,4 +1,4 @@
+-import {TAmount, TGas, IDict} from "../../../interfaces";
++import {TAmount, TGas, IDict} from "../../../interfaces.js";
+ 
+ export interface ILeverageV1 {
+     hasLeverage: () => boolean;
+diff --git a/src/lendMarkets/interfaces/v1/loanV1.ts b/src/lendMarkets/interfaces/v1/loanV1.ts
+index 28f7959..6647004 100644
+--- a/src/lendMarkets/interfaces/v1/loanV1.ts
++++ b/src/lendMarkets/interfaces/v1/loanV1.ts
+@@ -1,4 +1,4 @@
+-import {TAmount, TGas, IPartialFrac} from "../../../interfaces";
++import {TAmount, TGas, IPartialFrac} from "../../../interfaces.js";
+ 
+ export interface ILoanV1 {
+     createLoanMaxRecv: (collateral: TAmount, range: number) => Promise<string>;
+diff --git a/src/lendMarkets/interfaces/v1/statsV1.ts b/src/lendMarkets/interfaces/v1/statsV1.ts
+index e27964c..cea2df3 100644
+--- a/src/lendMarkets/interfaces/v1/statsV1.ts
++++ b/src/lendMarkets/interfaces/v1/statsV1.ts
+@@ -1,4 +1,4 @@
+-import {TAmount} from "../../../interfaces";
++import {TAmount} from "../../../interfaces.js";
+ 
+ export interface IStatsV1 {
+     parameters: () => Promise<{
+diff --git a/src/lendMarkets/interfaces/v2/index.ts b/src/lendMarkets/interfaces/v2/index.ts
+index 3b0a091..ed078d7 100644
+--- a/src/lendMarkets/interfaces/v2/index.ts
++++ b/src/lendMarkets/interfaces/v2/index.ts
+@@ -1,3 +1,3 @@
+-export * from './statsV2';
+-export * from './loanV2';
+-export * from './leverageV2';
++export * from './statsV2.js';
++export * from './loanV2.js';
++export * from './leverageV2.js';
+diff --git a/src/lendMarkets/interfaces/v2/leverageV2.ts b/src/lendMarkets/interfaces/v2/leverageV2.ts
+index 1fa812d..c6f60c8 100644
+--- a/src/lendMarkets/interfaces/v2/leverageV2.ts
++++ b/src/lendMarkets/interfaces/v2/leverageV2.ts
+@@ -1,4 +1,4 @@
+-import {TAmount, TGas, IDict} from "../../../interfaces";
++import {TAmount, TGas, IDict} from "../../../interfaces.js";
+ 
+ export interface ILeverageV2 {
+     hasLeverage: () => boolean;
+diff --git a/src/lendMarkets/interfaces/v2/loanV2.ts b/src/lendMarkets/interfaces/v2/loanV2.ts
+index b8e637a..f0a5de4 100644
+--- a/src/lendMarkets/interfaces/v2/loanV2.ts
++++ b/src/lendMarkets/interfaces/v2/loanV2.ts
+@@ -1,4 +1,4 @@
+-import {TAmount, TGas, IPartialFrac} from "../../../interfaces";
++import {TAmount, TGas, IPartialFrac} from "../../../interfaces.js";
+ 
+ export interface ILoanV2 {
+     createLoanMaxRecv: (collateral: TAmount, range: number) => Promise<string>;
+diff --git a/src/lendMarkets/interfaces/v2/statsV2.ts b/src/lendMarkets/interfaces/v2/statsV2.ts
+index 5223316..82d957e 100644
+--- a/src/lendMarkets/interfaces/v2/statsV2.ts
++++ b/src/lendMarkets/interfaces/v2/statsV2.ts
+@@ -1,4 +1,4 @@
+-import {TAmount} from "../../../interfaces";
++import {TAmount} from "../../../interfaces.js";
+ 
+ export interface IStatsV2 {
+     parameters: () => Promise<{
+diff --git a/src/lendMarkets/modules/common/amm.ts b/src/lendMarkets/modules/common/amm.ts
+index 2232bcb..8b16f2a 100644
+--- a/src/lendMarkets/modules/common/amm.ts
++++ b/src/lendMarkets/modules/common/amm.ts
+@@ -1,14 +1,14 @@
+-import type { LendMarketTemplate } from "../../LendMarketTemplate";
++import type { LendMarketTemplate } from "../../LendMarketTemplate.js";
+ import {
+     _cutZeros, _mulBy1_3,
+     BN, DIGas, ensureAllowance, ensureAllowanceEstimateGas,
+     formatUnits, fromBN,
+     hasAllowance, MAX_ALLOWANCE, parseUnits, smartNumber, toBN,
+-} from "../../../utils";
+-import {Llamalend} from "../../../llamalend";
++} from "../../../utils.js";
++import {Llamalend} from "../../../llamalend.js";
+ import BigNumber from "bignumber.js";
+-import {TGas} from "../../../interfaces";
+-import {IAmm} from "../../interfaces/common";
++import {TGas} from "../../../interfaces.js";
++import {IAmm} from "../../interfaces/common/index.js";
+ 
+ 
+ export class AmmModule implements IAmm {
+diff --git a/src/lendMarkets/modules/common/collateralRewards.ts b/src/lendMarkets/modules/common/collateralRewards.ts
+index cbc5524..eb02e3a 100644
+--- a/src/lendMarkets/modules/common/collateralRewards.ts
++++ b/src/lendMarkets/modules/common/collateralRewards.ts
+@@ -1,9 +1,9 @@
+ import memoize from "memoizee";
+-import type { TGas } from "../../../interfaces";
+-import type { LendMarketTemplate } from "../../LendMarketTemplate";
+-import { smartNumber, _mulBy1_3, DIGas, _getUsdRate, toBN } from "../../../utils";
+-import { Llamalend } from "../../../llamalend";
+-import { _isGaugeKilled, _isGaugeRegistered } from "./gaugeStatus";
++import type { TGas } from "../../../interfaces.js";
++import type { LendMarketTemplate } from "../../LendMarketTemplate.js";
++import { smartNumber, _mulBy1_3, DIGas, _getUsdRate, toBN } from "../../../utils.js";
++import { Llamalend } from "../../../llamalend.js";
++import { _isGaugeKilled, _isGaugeRegistered } from "./gaugeStatus.js";
+ import LMCallbackABI from '../../../constants/abis/LlamaLendV2LMCallback.json' with {type: 'json'};
+ 
+ export class CollateralRewardsModule {
+diff --git a/src/lendMarkets/modules/common/gaugeStatus.ts b/src/lendMarkets/modules/common/gaugeStatus.ts
+index 38aa2d9..eabc3f4 100644
+--- a/src/lendMarkets/modules/common/gaugeStatus.ts
++++ b/src/lendMarkets/modules/common/gaugeStatus.ts
+@@ -1,6 +1,6 @@
+ import { isError } from "ethers";
+-import type { Llamalend } from "../../../llamalend";
+-import { getGaugesOverview } from "../../../external-api";
++import type { Llamalend } from "../../../llamalend.js";
++import { getGaugesOverview } from "../../../external-api.js";
+ 
+ export async function _isGaugeKilled(llamalend: Llamalend, gaugeAddress: string): Promise<boolean | null> {
+     if (!gaugeAddress || gaugeAddress === llamalend.constants.ZERO_ADDRESS) return null;
+diff --git a/src/lendMarkets/modules/common/leverageZapV1Base.ts b/src/lendMarkets/modules/common/leverageZapV1Base.ts
+index 2b1dc52..74c8149 100644
+--- a/src/lendMarkets/modules/common/leverageZapV1Base.ts
++++ b/src/lendMarkets/modules/common/leverageZapV1Base.ts
+@@ -1,6 +1,6 @@
+ import memoize from "memoizee";
+-import {TAmount, TGas, IDict, IQuoteOdos} from "../../../interfaces";
+-import type { LendMarketTemplate } from "../../LendMarketTemplate";
++import {TAmount, TGas, IDict, IQuoteOdos} from "../../../interfaces.js";
++import type { LendMarketTemplate } from "../../LendMarketTemplate.js";
+ import {
+     _getAddress,
+     parseUnits,
+@@ -15,10 +15,10 @@ import {
+     formatNumber,
+     _mulBy1_3,
+     DIGas,
+-} from "../../../utils";
+-import {Llamalend} from "../../../llamalend";
++} from "../../../utils.js";
++import {Llamalend} from "../../../llamalend.js";
+ import BigNumber from "bignumber.js";
+-import {_assembleTxOdos, _getExpectedOdos, _getQuoteOdos} from "../../../external-api";
++import {_assembleTxOdos, _getExpectedOdos, _getQuoteOdos} from "../../../external-api.js";
+ 
+ /**
+  * LeverageZapV2 module for LendMarketTemplate
+diff --git a/src/lendMarkets/modules/common/leverageZapV2Base.ts b/src/lendMarkets/modules/common/leverageZapV2Base.ts
+index 716b832..9ad3ad4 100644
+--- a/src/lendMarkets/modules/common/leverageZapV2Base.ts
++++ b/src/lendMarkets/modules/common/leverageZapV2Base.ts
+@@ -1,6 +1,6 @@
+ import memoize from "memoizee";
+-import type { TAmount, TGas, IDict, IQuote, ILeverageMetrics, GetExpectedFn } from "../../../interfaces";
+-import type { LendMarketTemplate } from "../../LendMarketTemplate";
++import type { TAmount, TGas, IDict, IQuote, ILeverageMetrics, GetExpectedFn } from "../../../interfaces.js";
++import type { LendMarketTemplate } from "../../LendMarketTemplate.js";
+ import {
+     _getAddress,
+     parseUnits,
+@@ -14,8 +14,8 @@ import {
+     formatNumber,
+     _applyLeverageDebtCut,
+     _maxEquityLeverageBN,
+-} from "../../../utils";
+-import {Llamalend} from "../../../llamalend";
++} from "../../../utils.js";
++import {Llamalend} from "../../../llamalend.js";
+ import BigNumber from "bignumber.js";
+ 
+ const limitDebt = (debt: bigint, limit: bigint | undefined) =>
+diff --git a/src/lendMarkets/modules/common/loanBase.ts b/src/lendMarkets/modules/common/loanBase.ts
+index d49d6e0..dd84089 100644
+--- a/src/lendMarkets/modules/common/loanBase.ts
++++ b/src/lendMarkets/modules/common/loanBase.ts
+@@ -1,6 +1,6 @@
+ import memoize from "memoizee";
+-import {IPartialFrac, TAmount, TGas} from "../../../interfaces";
+-import type {LendMarketTemplate} from "../../LendMarketTemplate";
++import {IPartialFrac, TAmount, TGas} from "../../../interfaces.js";
++import type {LendMarketTemplate} from "../../LendMarketTemplate.js";
+ import {
+     _getAddress,
+     _mulBy1_3,
+@@ -16,10 +16,10 @@ import {
+     MAX_ACTIVE_BAND,
+     parseUnits,
+     smartNumber,
+-} from "../../../utils";
+-import {Llamalend} from "../../../llamalend";
++} from "../../../utils.js";
++import {Llamalend} from "../../../llamalend.js";
+ import BigNumber from "bignumber.js";
+-import {_getUserCollateral} from "../../../external-api";
++import {_getUserCollateral} from "../../../external-api.js";
+ 
+ export abstract class LoanBaseModule {
+     protected market: LendMarketTemplate;
+diff --git a/src/lendMarkets/modules/common/prices.ts b/src/lendMarkets/modules/common/prices.ts
+index 6abeec7..d61379f 100644
+--- a/src/lendMarkets/modules/common/prices.ts
++++ b/src/lendMarkets/modules/common/prices.ts
+@@ -1,13 +1,13 @@
+ import memoize from "memoizee";
+-import type { LendMarketTemplate } from "../../LendMarketTemplate";
++import type { LendMarketTemplate } from "../../LendMarketTemplate.js";
+ import {
+     BN,
+     formatUnits,
+     _cutZeros,
+-} from "../../../utils";
+-import {Llamalend} from "../../../llamalend";
++} from "../../../utils.js";
++import {Llamalend} from "../../../llamalend.js";
+ import BigNumber from "bignumber.js";
+-import {IPrices} from "../../interfaces/common";
++import {IPrices} from "../../interfaces/common/index.js";
+ 
+ 
+ export class PricesModule implements IPrices {
+diff --git a/src/lendMarkets/modules/common/statsBase.ts b/src/lendMarkets/modules/common/statsBase.ts
+index fbc0d78..8e47c88 100644
+--- a/src/lendMarkets/modules/common/statsBase.ts
++++ b/src/lendMarkets/modules/common/statsBase.ts
+@@ -1,16 +1,16 @@
+ import memoize from "memoizee";
+-import {TAmount, IMarketDataAPI} from "../../../interfaces";
+-import type { LendMarketTemplate } from "../../LendMarketTemplate";
++import {TAmount, IMarketDataAPI} from "../../../interfaces.js";
++import type { LendMarketTemplate } from "../../LendMarketTemplate.js";
+ import {
+     parseUnits,
+     toBN,
+     formatUnits,
+     formatNumber,
+-} from "../../../utils";
+-import {Llamalend} from "../../../llamalend";
+-import {_getMarketsData} from "../../../external-api";
+-import {cacheKey, cacheStats} from "../../../cache";
+-import { computeRatesFromRate, fetchMarketDataByVault } from "../../utils";
++} from "../../../utils.js";
++import {Llamalend} from "../../../llamalend.js";
++import {_getMarketsData} from "../../../external-api.js";
++import {cacheKey, cacheStats} from "../../../cache/index.js";
++import { computeRatesFromRate, fetchMarketDataByVault } from "../../utils.js";
+ 
+ export class StatsBaseModule {
+     protected market: LendMarketTemplate;
+diff --git a/src/lendMarkets/modules/common/userPosition.ts b/src/lendMarkets/modules/common/userPosition.ts
+index 912a540..1656853 100644
+--- a/src/lendMarkets/modules/common/userPosition.ts
++++ b/src/lendMarkets/modules/common/userPosition.ts
+@@ -1,14 +1,14 @@
+ import memoize from "memoizee";
+-import {IDict} from "../../../interfaces";
+-import type { LendMarketTemplate } from "../../LendMarketTemplate";
++import {IDict} from "../../../interfaces.js";
++import type { LendMarketTemplate } from "../../LendMarketTemplate.js";
+ import {
+     BN,
+     formatUnits,
+     _getAddress, toBN,
+-} from "../../../utils";
+-import {Llamalend} from "../../../llamalend";
+-import {_getUserCollateral, _getUserCollateralForce} from "../../../external-api";
+-import {IUserPosition} from "../../interfaces/common";
++} from "../../../utils.js";
++import {Llamalend} from "../../../llamalend.js";
++import {_getUserCollateral, _getUserCollateralForce} from "../../../external-api.js";
++import {IUserPosition} from "../../interfaces/common/index.js";
+ 
+ export class UserPositionModule implements IUserPosition {
+     private market: LendMarketTemplate;
+diff --git a/src/lendMarkets/modules/common/vault.ts b/src/lendMarkets/modules/common/vault.ts
+index d018368..bf8066c 100644
+--- a/src/lendMarkets/modules/common/vault.ts
++++ b/src/lendMarkets/modules/common/vault.ts
+@@ -1,6 +1,6 @@
+ import memoize from "memoizee";
+-import type { TAmount, TGas, IReward } from "../../../interfaces";
+-import type { LendMarketTemplate } from "../../LendMarketTemplate";
++import type { TAmount, TGas, IReward } from "../../../interfaces.js";
++import type { LendMarketTemplate } from "../../LendMarketTemplate.js";
+ import {
+     _getAddress,
+     parseUnits,
+@@ -15,13 +15,13 @@ import {
+     _getUsdRate,
+     _ensureAllowance,
+     DIGas,
+-} from "../../../utils";
+-import {Llamalend} from "../../../llamalend";
++} from "../../../utils.js";
++import {Llamalend} from "../../../llamalend.js";
+ import BigNumber from "bignumber.js";
+-import { _getMarketsData } from "../../../external-api";
+-import { _isGaugeKilled, _isGaugeRegistered } from "./gaugeStatus";
++import { _getMarketsData } from "../../../external-api.js";
++import { _isGaugeKilled, _isGaugeRegistered } from "./gaugeStatus.js";
+ import ERC20Abi from '../../../constants/abis/ERC20.json' with {type: 'json'};
+-import {WEEK} from "../../../constants/utils";
++import {WEEK} from "../../../constants/utils.js";
+ 
+ export class VaultModule {
+     private market: LendMarketTemplate;
+diff --git a/src/lendMarkets/modules/common/wallet.ts b/src/lendMarkets/modules/common/wallet.ts
+index a6ad5a0..586f25c 100644
+--- a/src/lendMarkets/modules/common/wallet.ts
++++ b/src/lendMarkets/modules/common/wallet.ts
+@@ -1,9 +1,9 @@
+-import type { LendMarketTemplate } from "../../LendMarketTemplate";
++import type { LendMarketTemplate } from "../../LendMarketTemplate.js";
+ import {
+     getBalances,
+-} from "../../../utils";
+-import {Llamalend} from "../../../llamalend";
+-import {IWallet} from "../../interfaces/common";
++} from "../../../utils.js";
++import {Llamalend} from "../../../llamalend.js";
++import {IWallet} from "../../interfaces/common/index.js";
+ 
+ export class WalletModule implements IWallet {
+     private market: LendMarketTemplate;
+diff --git a/src/lendMarkets/modules/v1/leverageV1LegacyZap.ts b/src/lendMarkets/modules/v1/leverageV1LegacyZap.ts
+index 8b87108..294aba7 100644
+--- a/src/lendMarkets/modules/v1/leverageV1LegacyZap.ts
++++ b/src/lendMarkets/modules/v1/leverageV1LegacyZap.ts
+@@ -1,12 +1,12 @@
+ import { LeverageV1BaseModule } from "./leverageV1Base.js";
+-import type { TGas } from "../../../interfaces";
++import type { TGas } from "../../../interfaces.js";
+ import {
+     parseUnits,
+     smartNumber,
+     _mulBy1_3,
+     DIGas,
+     buildCalldataForLeverageZapV2,
+-} from "../../../utils";
++} from "../../../utils.js";
+ 
+ export class LeverageV1LegacyZapModule extends LeverageV1BaseModule {
+     protected override _getLeverageZapAddress(): string {
+diff --git a/src/lendMarkets/modules/v1/leverageV1TransientZap.ts b/src/lendMarkets/modules/v1/leverageV1TransientZap.ts
+index e724cc2..cffa69f 100644
+--- a/src/lendMarkets/modules/v1/leverageV1TransientZap.ts
++++ b/src/lendMarkets/modules/v1/leverageV1TransientZap.ts
+@@ -1,5 +1,5 @@
+ import { LeverageV1BaseModule } from "./leverageV1Base.js";
+-import type { TAmount, TGas } from "../../../interfaces";
++import type { TAmount, TGas } from "../../../interfaces.js";
+ import {
+     _getAddress,
+     smartNumber,
+@@ -9,7 +9,7 @@ import {
+     hasAllowance,
+     ensureAllowance,
+     ensureAllowanceEstimateGas,
+-} from "../../../utils";
++} from "../../../utils.js";
+ 
+ export class LeverageV1TransientZapModule extends LeverageV1BaseModule {
+     protected override _getLeverageZapAddress(): string {
+diff --git a/src/lendMarkets/modules/v1/loanV1.ts b/src/lendMarkets/modules/v1/loanV1.ts
+index 4af56e1..3070844 100644
+--- a/src/lendMarkets/modules/v1/loanV1.ts
++++ b/src/lendMarkets/modules/v1/loanV1.ts
+@@ -1,5 +1,5 @@
+ import { LoanBaseModule } from "../common/loanBase.js";
+-import { ILoanV1 } from "../../interfaces/v1/loanV1";
++import { ILoanV1 } from "../../interfaces/v1/loanV1.js";
+ import {
+     _getAddress,
+     formatUnits,
+@@ -7,8 +7,8 @@ import {
+     smartNumber,
+     _mulBy1_3,
+     DIGas,
+-} from "../../../utils";
+-import { TGas, TAmount } from "../../../interfaces";
++} from "../../../utils.js";
++import { TGas, TAmount } from "../../../interfaces.js";
+ 
+ export class LoanV1Module extends LoanBaseModule implements ILoanV1 {
+     protected _maxBorrowable = async (collateralAmount: TAmount, range?: number): Promise<bigint> => {
+diff --git a/src/lendMarkets/modules/v2/index.ts b/src/lendMarkets/modules/v2/index.ts
+index 4881871..9dd3372 100644
+--- a/src/lendMarkets/modules/v2/index.ts
++++ b/src/lendMarkets/modules/v2/index.ts
+@@ -1,4 +1,4 @@
+-export { LoanV2Module } from './loanV2';
+-export { LeverageV2ZapV1Module } from './leverageV2ZapV1';
+-export { LeverageV2ZapV2Module } from './leverageV2ZapV2';
+-export { StatsV2Module } from './statsV2';
++export { LoanV2Module } from './loanV2.js';
++export { LeverageV2ZapV1Module } from './leverageV2ZapV1.js';
++export { LeverageV2ZapV2Module } from './leverageV2ZapV2.js';
++export { StatsV2Module } from './statsV2.js';
+diff --git a/src/lendMarkets/modules/v2/leverageV2ZapV2.ts b/src/lendMarkets/modules/v2/leverageV2ZapV2.ts
+index 8a315b3..76ef00a 100644
+--- a/src/lendMarkets/modules/v2/leverageV2ZapV2.ts
++++ b/src/lendMarkets/modules/v2/leverageV2ZapV2.ts
+@@ -1,5 +1,5 @@
+ import { LeverageZapV2BaseModule } from "../common/leverageZapV2Base.js";
+-import type { TAmount, TGas } from "../../../interfaces";
++import type { TAmount, TGas } from "../../../interfaces.js";
+ import {
+     _getAddress,
+     smartNumber,
+@@ -9,7 +9,7 @@ import {
+     hasAllowance,
+     ensureAllowance,
+     ensureAllowanceEstimateGas,
+-} from "../../../utils";
++} from "../../../utils.js";
+ 
+ export class LeverageV2ZapV2Module extends LeverageZapV2BaseModule {
+     protected override _getLeverageZapAddress(): string {
+diff --git a/src/lendMarkets/modules/v2/loanV2.ts b/src/lendMarkets/modules/v2/loanV2.ts
+index 99d6dad..b6d55a0 100644
+--- a/src/lendMarkets/modules/v2/loanV2.ts
++++ b/src/lendMarkets/modules/v2/loanV2.ts
+@@ -1,6 +1,6 @@
+ import { LoanBaseModule } from "../common/loanBase.js";
+-import { ILoanV2 } from "../../interfaces/v2";
+-import { TGas, TAmount } from "../../../interfaces";
++import { ILoanV2 } from "../../interfaces/v2/index.js";
++import { TGas, TAmount } from "../../../interfaces.js";
+ import {
+     _getAddress,
+     formatUnits,
+@@ -8,7 +8,7 @@ import {
+     smartNumber,
+     _mulBy1_3,
+     DIGas,
+-} from "../../../utils";
++} from "../../../utils.js";
+ 
+ export class LoanV2Module extends LoanBaseModule implements ILoanV2 {
+     public async createLoanHealth(collateral: number | string, debt: number | string, range: number, full = true): Promise<string> {
+diff --git a/src/lendMarkets/modules/v2/statsV2.ts b/src/lendMarkets/modules/v2/statsV2.ts
+index dbb855c..57aebcc 100644
+--- a/src/lendMarkets/modules/v2/statsV2.ts
++++ b/src/lendMarkets/modules/v2/statsV2.ts
+@@ -1,8 +1,8 @@
+ import memoize from "memoizee";
+ import { StatsBaseModule } from "../common/statsBase.js";
+-import {cacheKey, cacheStats} from "../../../cache";
++import {cacheKey, cacheStats} from "../../../cache/index.js";
+ import BigNumber from "bignumber.js";
+-import {BN} from "../../../utils";
++import {BN} from "../../../utils.js";
+ 
+ export class StatsV2Module extends StatsBaseModule {
+     protected _fetchAdminPercentage = memoize(async (): Promise<bigint> => {
+diff --git a/src/lendMarkets/utils.ts b/src/lendMarkets/utils.ts
+index 78e2e12..cfb4eca 100644
+--- a/src/lendMarkets/utils.ts
++++ b/src/lendMarkets/utils.ts
+@@ -1,5 +1,5 @@
+-import { BN, toBN } from "../utils";
+-import { ILendMarketFromPricesAPI, INetworkName, IMarketData, IMarketDataAPI } from "../interfaces";
++import { BN, toBN } from "../utils.js";
++import { ILendMarketFromPricesAPI, INetworkName, IMarketData, IMarketDataAPI } from "../interfaces.js";
+ 
+ export type RatesResult = {
+     borrowApr: string;
+diff --git a/src/llamalend.ts b/src/llamalend.ts
+index 240d815..f72e47c 100644
+--- a/src/llamalend.ts
++++ b/src/llamalend.ts
+@@ -54,8 +54,8 @@ import {resolveMonetaryPolicyAbi} from "./mintMarkets/monetaryPolicyAbi.js";
+ import {L2Networks} from "./constants/L2Networks.js";
+ import {createCall, handleMultiCallResponse} from "./utils.js";
+ import {_getMarketsData, _getCrvUsdMarketsData} from "./external-api.js";
+-import {MintMarketTemplate} from "./mintMarkets";
+-import {LendMarketTemplate} from "./lendMarkets";
++import {MintMarketTemplate} from "./mintMarkets/index.js";
++import {LendMarketTemplate} from "./lendMarkets/index.js";
+ import {fetchOneWayMarketsByBlockchain, fetchOneWayMarketsByAPI} from "./lendMarkets/fetch/fetchLendMarkets.js";
+ import {fetchMintMarketsByBlockchain, fetchMintMarketsByAPI} from "./mintMarkets/fetch/fetchMintMarkets.js";
+ 
+-- 
+2.50.1 (Apple Git-155)
+

@@ -18,6 +18,8 @@ Error [ERR_UNSUPPORTED_DIR_IMPORT]: Directory import '.../lib/lendMarkets/module
 
 Bundlers such as Vite resolve these paths themselves, so a web app built on the package can work while a bot, script or backend cannot start. The problem was first reported by trackoor in [curve-llamalend.js#154](https://github.com/curvefi/curve-llamalend.js/issues/154).
 
+`patches/llamalend-node-imports.patch` corrects the import paths in the source. The `upstream-fix` CI job builds curve-llamalend.js with and without it and imports each build in Node.
+
 ## Use
 
 ```
