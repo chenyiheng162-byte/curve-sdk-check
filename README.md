@@ -3,7 +3,7 @@
 Two checks for the published `@curvefi/*` npm packages in plain Node.js:
 
 1. **Does it load?** `bin/cli.js` imports each package. When one fails, it prints every import that Node refuses, with the file, line and corrected path.
-2. **Do documented calls work?** `bin/reads.js` runs a few read-only calls from the package READMEs against Ethereum mainnet and compares each result with the same value read from the contract.
+2. **Do documented calls work?** `bin/reads.js` runs a few documented read-only calls against Ethereum mainnet and compares each result with the same value read from the contract. It also lists methods in the `llamalend-api` README that no longer exist.
 
 It needs Node 20 or later and npm, and has no dependencies of its own.
 
@@ -56,6 +56,8 @@ The static scan also found at least one import that Node refuses in each of the 
 
 `llamalend-api` cannot be imported as published, so `bin/reads.js` first corrects its import paths in a temporary copy. The lending calls use `one-way-market-0`, the market in the README.
 
+**README examples:** 70 of the 186 `lendMarket` methods used in the `llamalend-api` README do not exist on that market in 2.7.9. For example, `lendMarket.userState()` is now `lendMarket.userPosition.userState()`. The package's `docs/MIGRATION.md` lists the new location of 69 of them; the other is `repayFutureLeverage`.
+
 `stats.rates()` is written exactly that way in the README. Its first argument defaults to `true`, which reads only from an in-memory cache, and nothing fills that cache in a new process. `stats.rates(false)` reads the contract and works.
 
 ## How it works
@@ -66,7 +68,7 @@ The static scan also found at least one import that Node refuses in each of the 
 
 ## Limits
 
-- `bin/reads.js` covers seven calls on one pool and one lending market. It never sends a transaction.
+- `bin/reads.js` covers seven calls on one pool and one lending market. It checks README method names on that market only, by name and not by calling them. It never sends a transaction.
 - It reads the latest block. If a new block lands between the two reads the values can differ, so a mismatch is retried twice before it is reported.
 - The scan finds imports with a pattern, not a full JavaScript parser, and does not follow imports into dependencies. For published packages, the real import in step 3 decides the result.
 - It does not check TypeScript declaration files.

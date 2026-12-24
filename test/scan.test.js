@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { after, test } from 'node:test';
 import { listImports, scanPackage } from '../src/scan.js';
 import { compare } from '../reads/compare.js';
+import { missingMethods } from '../reads/readme.js';
 import { repairPackage } from '../src/repair.js';
 import { parseSpec, summariseError, tryImport } from '../src/run.js';
 
@@ -147,4 +148,9 @@ test('compare reports same, different and error, and retries a mismatch', async 
 
 test('compare stops when the contract read itself fails', async () => {
   await assert.rejects(compare([{ name: 'x', library: async () => 1, contract: async () => { throw new Error('rpc'); } }]));
+});
+
+test('missingMethods lists README calls that the object does not have', () => {
+  const md = 'await market.stats.rates();\nmarket.gone(1); market.gone(2); market.old.path (); other.market2.x(); market.id;';
+  assert.deepEqual(missingMethods(md, 'market', { id: 'x', stats: { rates() {} } }), { total: 3, missing: ['gone', 'old.path'] });
 });

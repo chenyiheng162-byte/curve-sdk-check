@@ -1,7 +1,9 @@
-// Read-only calls from the @curvefi/llamalend-api README, in plain Node.
+// Read-only calls documented for @curvefi/llamalend-api, in plain Node.
+import { readFileSync } from 'node:fs';
 import { createLlamalend } from '@curvefi/llamalend-api';
 import { Contract, JsonRpcProvider, formatUnits } from 'ethers';
 import { compare } from './compare.js';
+import { missingMethods } from './readme.js';
 
 const url = process.env.ETH_RPC_URL || 'https://ethereum-rpc.publicnode.com';
 const llamalend = createLlamalend();
@@ -45,5 +47,7 @@ const results = await compare([
     contract: async () => formatUnits((await controller.health(borrower, true)) * 100n, 18),
   },
 ]);
+const readme = readFileSync(new URL('../node_modules/@curvefi/llamalend-api/README.md', import.meta.url), 'utf8');
+console.log(`README ${JSON.stringify(missingMethods(readme, 'lendMarket', market))}`);
 console.log(`RESULTS ${JSON.stringify(results)}`);
 process.exit(0);

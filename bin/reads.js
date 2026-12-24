@@ -20,6 +20,12 @@ for (const [name, script] of [['@curvefi/api', 'api.js'], ['@curvefi/llamalend-a
       console.log(`${name}@${version}${repaired ? ` (after correcting ${repaired} imports in a temporary copy)` : ''}`);
       cpSync(source, join(dir, 'reads'), { recursive: true });
       const { stdout } = await run(process.execPath, [join(dir, 'reads', script)], { cwd: dir, timeout: 120_000, maxBuffer: 16 * 1024 * 1024 });
+      const readme = stdout.split('\n').find((l) => l.startsWith('README '));
+      if (readme) {
+        const { total, missing } = JSON.parse(readme.slice(7));
+        if (missing.length) code = Math.max(code, 1);
+        console.log(`  README: ${missing.length} of ${total} lendMarket methods in the examples do not exist${missing.length ? `: ${missing.join(', ')}` : ''}`);
+      }
       const line = stdout.split('\n').find((l) => l.startsWith('RESULTS '));
       if (!line) throw new Error('the script printed no results');
       for (const r of JSON.parse(line.slice(8))) {
