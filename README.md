@@ -40,7 +40,7 @@ Exit codes for both: `0` everything passed, `1` a package or call failed, `2` th
 | `@curvefi/stablecoin-api@1.6.0` | yes | 0 (CommonJS, not scanned) |
 | `@curvefi/lending-api@2.6.0` (last published May 2025) | no | 17 |
 
-The static scan also found at least one import that Node refuses in each of the 98 `llamalend-api` releases from 1.0.31 (16 September 2025) to 2.7.9. I ran the import itself for three of them: 1.1.13, 2.0.0 and 2.7.9. All three failed.
+The static scan also found at least one import that Node refuses in each of the 98 `llamalend-api` releases from 1.0.31 (16 September 2025) to 2.7.9. I ran the import itself for four of them: 1.0.31, 1.1.13, 2.0.0 and 2.7.9. All four failed. The reason differs between releases: a missing extension, a JSON import without an attribute, or a directory import.
 
 ### Documented calls
 
@@ -56,7 +56,7 @@ The static scan also found at least one import that Node refuses in each of the 
 
 `llamalend-api` cannot be imported as published, so `bin/reads.js` first corrects its import paths in a temporary copy. The lending calls use `one-way-market-0`, the market in the README.
 
-**README examples:** 70 of the 186 `lendMarket` methods used in the `llamalend-api` README do not exist on that market in 2.7.9. For example, `lendMarket.userState()` is now `lendMarket.userPosition.userState()`. The package's `docs/MIGRATION.md` lists the new location of 69 of them; the other is `repayFutureLeverage`.
+**README examples:** 70 of the 186 `lendMarket` methods used in the `llamalend-api` README do not exist on that market in 2.7.9. For example, `lendMarket.userState()` is now `lendMarket.userPosition.userState()`. The package's `docs/MIGRATION.md` lists the new location of 69 of them; the other, `repayFutureLeverage`, appears there only as a new method.
 
 `stats.rates()` is written exactly that way in the README. Its first argument defaults to `true`, which reads only from an in-memory cache, and nothing fills that cache in a new process. `stats.rates(false)` reads the contract and works.
 
