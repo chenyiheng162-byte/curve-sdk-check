@@ -20,6 +20,8 @@ Bundlers such as Vite resolve these paths themselves, so a web app built on the 
 
 `patches/llamalend-node-imports.patch` corrects the import paths in the source. The `upstream-fix` CI job builds curve-llamalend.js with and without it and imports each build in Node.
 
+On 25 December 2026 Beehtrix opened [curve-llamalend.js#165](https://github.com/curvefi/curve-llamalend.js/pull/165) with the same source changes; it compiles to identical files. Please use that pull request; the patch here is only for the CI job.
+
 ## Use
 
 ```
@@ -61,6 +63,8 @@ The static scan also found at least one import that Node refuses in each of the 
 **README examples:** 70 of the 186 `lendMarket` methods used in the `llamalend-api` README do not exist on that market in 2.7.9. For example, `lendMarket.userState()` is now `lendMarket.userPosition.userState()`. The package's `docs/MIGRATION.md` lists the new location of 69 of them; the other, `repayFutureLeverage`, appears there only as a new method.
 
 `stats.rates()` is written exactly that way in the README. Its first argument defaults to `true`, which reads only from an in-memory cache, and nothing fills that cache in a new process. `stats.rates(false)` reads the contract and works.
+
+`patches/llamalend-stats-empty-cache.patch` makes the stats calls read the contract when the cache is empty.
 
 ## How it works
 
